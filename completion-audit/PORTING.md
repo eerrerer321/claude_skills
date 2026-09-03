@@ -6,8 +6,8 @@ editing; four external CLIs give read-only second opinions:
 | Advisor | CLI | Model |
 |---|---|---|
 | A | `codex` | GPT-5.6 terra |
-| B | `opencode` | Muse Spark 1.2 (`audit-advisor` agent) |
-| C | `agy` (Antigravity CLI) | Gemini 3.7 Flash (High) |
+| B | `opencode` | Muse Spark 1.3 (`audit-advisor` agent) |
+| C | `agy` (Antigravity CLI) | Gemini 3.8 Flash (High) |
 | D | `grok` | Grok 4.6 |
 
 Moving the skill = **copy 3 files** + **install & log in to 4 CLIs** + **2 runtime prereqs**.
@@ -44,8 +44,8 @@ Easiest: copy the whole `~\.claude\skills\completion-audit\` folder (contains `S
 | CLI | Install | Auth on the new machine |
 |---|---|---|
 | **codex** (GPT-5.6 terra) | npm global (`npm i -g …`); ends up on PATH e.g. `~\AppData\Roaming\npm\codex` | log in to OpenAI/codex |
-| **opencode** (Muse Spark) | npm global; PATH e.g. `~\AppData\Roaming\npm\opencode` | log in; model `opencode/muse-spark-1.2-contributor-free` (pinned in the agent file) |
-| **agy** (Gemini) | Antigravity CLI installer → installs to `~\AppData\Local\agy\bin\agy.exe` | **run `agy` once interactively** to do Google OAuth, then set model to **`Gemini 3.7 Flash (High)`** (the wrapper passes `--model gemini-3.7-flash-high` explicitly) |
+| **opencode** (Muse Spark) | npm global; PATH e.g. `~\AppData\Roaming\npm\opencode` | log in; model `opencode/muse-spark-1.3-contributor-free` (pinned in the agent file) |
+| **agy** (Gemini) | Antigravity CLI installer → installs to `~\AppData\Local\agy\bin\agy.exe` | **run `agy` once interactively** to do Google OAuth, then set model to **`Gemini 3.8 Flash (High)`** (the wrapper passes `--model gemini-3.8-flash-high` explicitly) |
 | **grok** (Grok 4.6) | xAI's own installer — a self-updating standalone binary at `~\.grok\bin\grok.exe` (`installer = "internal"`, `auto_update = true` in `~\.grok\config.toml`); it puts itself on PATH. **Not** npm | `grok login` (or run `grok` once interactively). Credentials land in `~\.grok\auth.json` — **don't copy that file, log in on the new machine** |
 
 After installing, confirm each is reachable (Git Bash):
@@ -148,12 +148,12 @@ Run these from Git Bash after install + login. Each should print a real answer.
 codex exec -m gpt-5.6-terra -c model_reasoning_effort="xhigh" -s read-only "Reply with exactly: CODEX_OK" < /dev/null
 ```
 
-**opencode (Muse Spark 1.2, read-only agent):**
+**opencode (Muse Spark 1.3, read-only agent):**
 ```bash
 opencode run --pure --agent audit-advisor --variant xhigh "Reply with exactly: OPENCODE_OK"
 ```
 
-**agy (Gemini 3.7 Flash High) — via the wrapper:**
+**agy (Gemini 3.8 Flash High) — via the wrapper:**
 ```bash
 printf '%s\n' 'Do NOT use any tools/files/commands. Reply with exactly: AGY_OK' > /tmp/agy_smoke.txt
 bash ~/.claude/skills/completion-audit/agy_advisor.sh "$(pwd)" /tmp/agy_smoke.txt 40
