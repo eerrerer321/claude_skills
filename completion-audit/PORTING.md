@@ -7,7 +7,7 @@ editing; four external CLIs give read-only second opinions:
 |---|---|---|
 | A | `codex` | GPT-5.6 terra |
 | B | `opencode` | Muse Spark 1.3 (`audit-advisor` agent) |
-| C | `agy` (Antigravity CLI) | Gemini 3.8 Flash (High) |
+| C | `agy` (Antigravity CLI) | Gemini 4 Neon (High) |
 | D | `grok` | Grok 4.6 |
 
 Moving the skill = **copy 3 files** + **install & log in to 4 CLIs** + **2 runtime prereqs**.
@@ -45,7 +45,7 @@ Easiest: copy the whole `~\.claude\skills\completion-audit\` folder (contains `S
 |---|---|---|
 | **codex** (GPT-5.6 terra) | npm global (`npm i -g …`); ends up on PATH e.g. `~\AppData\Roaming\npm\codex` | log in to OpenAI/codex |
 | **opencode** (Muse Spark) | npm global; PATH e.g. `~\AppData\Roaming\npm\opencode` | log in; model `opencode/muse-spark-1.3-contributor-free` (pinned in the agent file) |
-| **agy** (Gemini) | Antigravity CLI installer → installs to `~\AppData\Local\agy\bin\agy.exe` | **run `agy` once interactively** to do Google OAuth, then set model to **`Gemini 3.8 Flash (High)`** (the wrapper passes `--model gemini-3.8-flash-high` explicitly) |
+| **agy** (Gemini) | Antigravity CLI installer → installs to `~\AppData\Local\agy\bin\agy.exe` | **run `agy` once interactively** to do Google OAuth, no model setup needed: the wrapper passes `--model gemini-4-neon-high` (override with `AGY_MODEL`; list with `agy models`) |
 | **grok** (Grok 4.6) | xAI's own installer — a self-updating standalone binary at `~\.grok\bin\grok.exe` (`installer = "internal"`, `auto_update = true` in `~\.grok\config.toml`); it puts itself on PATH. **Not** npm | `grok login` (or run `grok` once interactively). Credentials land in `~\.grok\auth.json` — **don't copy that file, log in on the new machine** |
 
 After installing, confirm each is reachable (Git Bash):
@@ -70,13 +70,13 @@ python --version
 
 ## 4. agy specifics (the hard-won parts — already handled by the wrapper)
 
-**The wrapper requires Antigravity CLI >= 1.1.8** (`agy --version`). Check this first: the two
-stdout/stdin bugs it used to work around were fixed in 1.1.8, and the current wrapper depends on
-the fixed behavior. If you land on an older build, upgrade the CLI — the wrapper no longer carries
-the old transcript-scraping fallback.
+**The wrapper is verified on Antigravity CLI 1.5.21** (2026-12-01; needs >= 1.1.8 for headless
+JSON output, and a version that honors `--settings` permission deny rules). Check `agy --version`
+first. If you land on an older build, upgrade the CLI — the wrapper no longer carries the old
+transcript-scraping fallback.
 
 `agy` is still a Bubble Tea **TUI** and a full autonomous agent, so it needs a thin wrapper — but
-on 1.1.8 (verified 2026-07-29) only one trap is left:
+on 1.1.8+ only one trap is left:
 
 1. **Headless output works now.** `agy -p "<prompt>" --output-format json </dev/null` prints one
    JSON object (`{"status":"SUCCESS","response":"…"}`) to stdout and exits on its own. `</dev/null`
@@ -85,10 +85,13 @@ on 1.1.8 (verified 2026-07-29) only one trap is left:
    just parses the `response` field. `<wait>` is passed to agy as `--print-timeout <wait>s` and also
    used for an outer `timeout <wait+30>` kill switch — budget tool-free per-fix prompt ≈ 40 s,
    agentic seeding scan **~300 s+** (run in background; the Bash tool caps foreground at 120 s).
-2. **It is agentic and auto-permissioned.** In `-p` mode agy auto-grants itself every permission
-   (`command(*): allowed`, file edit) and WILL run shell/git unprompted. **There is no read-only
-   flag.** Safety is by isolation only: seeding scans run against a **disposable copy** of the repo;
-   per-fix prompts say "do not use tools/files/commands — answer only from the snippet."
+2. **It is agentic and auto-permissioned.** In `-p` mode (Auto) agy auto-grants itself every
+   permission and WILL run shell/git unprompted. **The wrapper makes it read-only** with
+   `--settings '{"permissions":{"deny":["write_file(*)","edit_file(*)","write(*)","edit(*)"]}}'`
+   (verified on 1.5.21: writes blocked, search still works). Keep the second layer anyway: seeding
+   scans run against a **disposable copy**; per-fix prompts say "do not use tools/files/commands —
+   answer only from the snippet." Do **not** use `--mode plan` or deny `command(*)` — both stop agy
+   from searching. Concurrent calls are fine on the paid plan.
 
 **Env override** (only if agy was installed somewhere non-default):
 ```bash
@@ -153,12 +156,12 @@ codex exec -m gpt-5.6-terra -c model_reasoning_effort="xhigh" -s read-only "Repl
 opencode run --pure --agent audit-advisor --variant xhigh "Reply with exactly: OPENCODE_OK"
 ```
 
-**agy (Gemini 3.8 Flash High) — via the wrapper:**
+**agy (Gemini 4 Neon High) — via the wrapper:**
 ```bash
 printf '%s\n' 'Do NOT use any tools/files/commands. Reply with exactly: AGY_OK' > /tmp/agy_smoke.txt
 bash ~/.claude/skills/completion-audit/agy_advisor.sh "$(pwd)" /tmp/agy_smoke.txt 40
 ```
-Expect `AGY_OK` within a few seconds on CLI 1.1.8. If the wrapper exits non-zero it prints a
+Expect `AGY_OK` within a few seconds (about 8 s on CLI 1.5.21). If the wrapper exits non-zero it prints a
 one-line reason to stderr (no output/timed out, unparseable JSON, or `status != SUCCESS`) — re-run
 once with a larger wait (e.g. `… 60`).
 
@@ -179,7 +182,9 @@ grok --prompt-file /tmp/grok_smoke.md --output-format plain < /dev/null
 | bare `agy "prompt"` opens a TUI or blocks | not the headless form | always go through the wrapper (`-p … --output-format json </dev/null`) |
 | wrapper: `agy exited rc=… with no output` | agentic loop didn't finish within `<wait>`, or agy crashed | increase wait-seconds (per-fix tool-free ~40 s; seeding ~300 s+ in background); never use a partial result |
 | wrapper: `could not parse agy output as JSON` / `status=… (not SUCCESS)` | agy errored (quota, auth) or changed its output shape | read the raw run manually: `agy -p "hi" --output-format json </dev/null` |
-| agy ran git/PowerShell, or created/edited a file | `-p` auto-grants ALL permissions; **verified** agy writes files via `CODE_ACTION` and runs `RUN_COMMAND` with no prompt | expected — agy is NOT read-only; only ever point it at a **disposable copy** for seeding |
+| agy created/edited a file | raw `agy -p` (not the wrapper) auto-grants ALL permissions, or the CLI ignores `--settings` | always go through the wrapper (stderr shows `denied_actions` when a write was blocked); upgrade the CLI; keep seeding on a **disposable copy** |
+| agy answer is empty / it says it cannot search | `--mode plan` or a `command(*)` deny rule was added | remove them — the wrapper only denies file-write tools |
+| a prompt starting with `/` became a file path (Git Bash) | MSYS path conversion | the wrapper sets `MSYS_NO_PATHCONV=1` on the agy call; do the same for manual calls |
 | agy "scanned" but found nothing / listed an empty dir | `-p` ignores the shell cwd; `cd "$REPO"` does not root it | **name the absolute path to scan inside the prompt** ("Audit the repo at `C:\…\copy`"); don't rely on cwd |
 | agy created a file but it's not in the repo dir | `-p` resolves **relative** write paths to `~/.gemini/antigravity-cli/scratch`, not cwd | not a safety boundary — agy can still write **absolute** paths it discovers; rely on the disposable copy, not on this |
 | `You are not logged into Antigravity` | OAuth token missing/expired on this machine | run `agy` interactively once to re-login |
